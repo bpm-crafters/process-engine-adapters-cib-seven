@@ -4,11 +4,14 @@ import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot.CibSe
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot.CibSevenRemoteAdapterProperties
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot.CibSevenRemoteAdapterProperties.ExternalServiceTaskDeliveryStrategy.REMOTE_SUBSCRIBED
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot.ConditionalOnServiceTaskDeliveryStrategy
+import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot.registerParticipant
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.task.completion.FailureRetrySupplier
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.task.completion.OfficialClientServiceTaskCompletionApiImpl
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.task.delivery.subscribe.SubscribingServiceTaskDelivery
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import dev.bpmcrafters.processengineapi.impl.task.ObservedServiceTaskCompletionApi
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycle
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationPhase
 import dev.bpmcrafters.processengineapi.task.ServiceTaskCompletionApi
 import dev.bpmcrafters.processengineapi.task.TaskExecutionObserver
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -46,18 +49,21 @@ class OfficialClientServiceTaskAutoConfiguration {
     return ExternalTaskServiceImpl(externalTaskClient.topicSubscriptionManager.engineClient)
   }
 
-  @Bean(name = ["cib-seven-remote-service-task-delivery"], initMethod = "subscribe", destroyMethod = "unsubscribe")
+  @Bean(name = ["cib-seven-remote-service-task-delivery"], destroyMethod = "unsubscribe")
   fun subscribingClientExternalTaskDelivery(
     subscriptionRepository: SubscriptionRepository,
     externalTaskClient: ExternalTaskClient,
-    c7AdapterProperties: CibSevenRemoteAdapterProperties
+    c7AdapterProperties: CibSevenRemoteAdapterProperties,
+    lifecycle: ProcessApplicationLifecycle
   ) = SubscribingServiceTaskDelivery(
     subscriptionRepository = subscriptionRepository,
     lockDurationInSeconds = c7AdapterProperties.serviceTasks.lockTimeInSeconds,
     externalTaskClient = externalTaskClient,
     retryTimeoutInSeconds = c7AdapterProperties.serviceTasks.retryTimeoutInSeconds,
     retries = c7AdapterProperties.serviceTasks.retries
-  )
+  ).also { delivery ->
+    lifecycle.registerParticipant(ProcessApplicationPhase.RUNNING) { delivery.subscribe() }
+  }
 
   @Bean("cib-seven-remote-service-task-completion-api")
   @Qualifier("cib-seven-remote-service-task-completion-api")
