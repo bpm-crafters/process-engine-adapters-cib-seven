@@ -22,7 +22,10 @@ class CibSevenServiceTaskCompletionApiImpl(
   private val failureRetrySupplier: FailureRetrySupplier
 ) : ServiceTaskCompletionApi {
 
-  private val externalTaskCommandExecutor = ExternalTaskCommandExecutor(subscriptionRepository) { failure, _ ->
+  private val externalTaskCommandExecutor = ExternalTaskCommandExecutor(
+    subscriptionRepository,
+    failureRetrySupplier::clear
+  ) { failure, _ ->
     failure is NotFoundException
   }
 
@@ -37,6 +40,7 @@ class CibSevenServiceTaskCompletionApiImpl(
         variables
       )
     }
+    failureRetrySupplier.clear(cmd.taskId)
     subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
       withThreadContextClassLoader(termination) {
         termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
@@ -58,6 +62,7 @@ class CibSevenServiceTaskCompletionApiImpl(
         variables
       )
     }
+    failureRetrySupplier.clear(cmd.taskId)
     subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
       withThreadContextClassLoader(termination) {
         termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
@@ -69,17 +74,21 @@ class CibSevenServiceTaskCompletionApiImpl(
 
   override fun failTask(cmd: FailTaskCmd): CompletableFuture<Empty> {
     logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-010: failing service task ${cmd.taskId}." }
-    val (retries, retryTimeoutInSeconds) = failureRetrySupplier.apply(cmd.taskId)
+    val retry = if (cmd.retryCount == null) failureRetrySupplier.apply(cmd.taskId) else null
+    val retries = cmd.retryCount ?: checkNotNull(retry).retryCount
+    val retryTimeoutInMillis = cmd.retryBackoff?.toMillis()
+      ?: (retry?.retryTimeout ?: failureRetrySupplier.retryTimeout(cmd.taskId)) * 1000
     externalTaskCommandExecutor.execute(cmd.taskId) {
       externalTaskService.handleFailure(
         cmd.taskId,
         workerId,
         cmd.reason,
         cmd.errorDetails,
-        cmd.retryCount ?: retries,
-        cmd.retryBackoff?.toMillis() ?: (retryTimeoutInSeconds * 1000)
+        retries,
+        retryTimeoutInMillis
       )
     }
+    if (retries == 0) failureRetrySupplier.clear(cmd.taskId)
     subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
       withThreadContextClassLoader(termination) {
         termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
