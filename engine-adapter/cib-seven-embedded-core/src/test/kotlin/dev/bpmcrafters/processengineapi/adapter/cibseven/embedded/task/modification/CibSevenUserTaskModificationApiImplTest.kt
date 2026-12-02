@@ -1,5 +1,7 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.modification
 
+import org.mockito.kotlin.verifyNoInteractions
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.shared.EngineCommandExecutor
 import dev.bpmcrafters.processengineapi.task.ChangeAssignmentModifyTaskCmd
 import dev.bpmcrafters.processengineapi.task.ChangeDatesModifyTaskCmd
 import dev.bpmcrafters.processengineapi.task.ChangePayloadModifyTaskCmd
@@ -19,10 +21,11 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import java.time.OffsetDateTime
 import java.util.*
+import java.util.concurrent.ExecutionException
 
 internal class CibSevenUserTaskModificationApiImplTest {
   private val taskService: TaskService = mock()
-  private val api: UserTaskModificationApi = CibSevenUserTaskModificationApiImpl(taskService)
+  private val api: UserTaskModificationApi = CibSevenUserTaskModificationApiImpl(taskService, EngineCommandExecutor { it.run() })
   private lateinit var taskId: String
 
   @BeforeEach
@@ -33,25 +36,27 @@ internal class CibSevenUserTaskModificationApiImplTest {
 
   @Test
   fun `react on wrong assign command`() {
-    val exception = assertThrows<UnsupportedOperationException> {
+    val exception = assertThrows<ExecutionException> {
       api.update(
         object: ChangeAssignmentModifyTaskCmd(taskId) {
 
         }
       ).get()
     }
-    assertThat(exception).hasMessageStartingWith("Unsupported command ${CibSevenUserTaskModificationApiImplTest::class.java.name}$")
+    assertThat(exception.cause).isInstanceOf(UnsupportedOperationException::class.java)
+    assertThat(exception.cause).hasMessageStartingWith("Unsupported command ${CibSevenUserTaskModificationApiImplTest::class.java.name}$")
   }
 
   @Test
   fun `react on wrong payload command`() {
-    assertThrows<UnsupportedOperationException> {
+    val exception = assertThrows<ExecutionException> {
       api.update(
         object: ChangePayloadModifyTaskCmd(taskId) {
 
         }
       ).get()
     }
+    assertThat(exception.cause).isInstanceOf(UnsupportedOperationException::class.java)
   }
 
 
@@ -309,6 +314,20 @@ internal class CibSevenUserTaskModificationApiImplTest {
     verify(task).followUpDate = null
     verify(taskService).saveTask(task)
     verifyNoMoreInteractions(taskService)
+  }
+
+
+  @Test
+  fun `update runs on the engine command executor`() {
+    val scheduled = mutableListOf<Runnable>()
+    val api = CibSevenUserTaskModificationApiImpl(taskService, EngineCommandExecutor { scheduled.add(it) })
+
+    val result = api.update(TaskModification.taskModification(taskId) { assign("kermit") })
+
+    verifyNoInteractions(taskService)
+    scheduled.single().run()
+    assertThat(result).isCompleted
+    verify(taskService).setAssignee(taskId, "kermit")
   }
 
 }

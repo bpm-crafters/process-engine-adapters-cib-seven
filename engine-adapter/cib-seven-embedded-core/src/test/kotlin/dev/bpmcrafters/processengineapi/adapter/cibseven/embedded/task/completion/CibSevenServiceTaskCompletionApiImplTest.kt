@@ -1,6 +1,8 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion
 
+import org.mockito.kotlin.verifyNoInteractions
 import dev.bpmcrafters.processengineapi.adapter.cibseven.common.task.ExternalTaskNotFoundException
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.shared.EngineCommandExecutor
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import dev.bpmcrafters.processengineapi.task.CompleteTaskCmd
 import dev.bpmcrafters.processengineapi.task.FailTaskCmd
@@ -16,6 +18,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Duration
+import java.util.concurrent.ExecutionException
 
 internal class CibSevenServiceTaskCompletionApiImplTest {
 
@@ -24,7 +27,8 @@ internal class CibSevenServiceTaskCompletionApiImplTest {
     workerId = "worker",
     externalTaskService = externalTaskService,
     subscriptionRepository = mock<SubscriptionRepository>(),
-    failureRetrySupplier = FixedFailureRetrySupplier
+    failureRetrySupplier = FixedFailureRetrySupplier,
+    commandExecutor = EngineCommandExecutor { it.run() }
   )
 
   @Test
@@ -86,7 +90,9 @@ internal class CibSevenServiceTaskCompletionApiImplTest {
     api.failTask(FailTaskCmd("task", "reason", "details", null, null)).join()
     doThrow(NotFoundException("gone")).whenever(externalTaskService).complete(eq("task"), eq("worker"), any())
 
-    assertThrows<ExternalTaskNotFoundException> { api.completeTask(CompleteTaskCmd("task") { emptyMap() }) }
+    val failure = assertThrows<ExecutionException> { api.completeTask(CompleteTaskCmd("task") { emptyMap() }).get() }
+
+    assertThat(failure.cause).isInstanceOf(ExternalTaskNotFoundException::class.java)
 
     assertThat(retrySupplier.apply("task").retryCount).isEqualTo(2)
   }
@@ -95,7 +101,8 @@ internal class CibSevenServiceTaskCompletionApiImplTest {
     workerId = "worker",
     externalTaskService = externalTaskService,
     subscriptionRepository = mock<SubscriptionRepository>(),
-    failureRetrySupplier = retrySupplier
+    failureRetrySupplier = retrySupplier,
+    commandExecutor = EngineCommandExecutor { it.run() }
   )
 
   private object FixedFailureRetrySupplier : FailureRetrySupplier {
@@ -104,4 +111,20 @@ internal class CibSevenServiceTaskCompletionApiImplTest {
       retryTimeout = 7
     )
   }
+
+  @Test
+  fun `completeTask runs on the engine command executor`() {
+    val scheduled = mutableListOf<Runnable>()
+    val api = CibSevenServiceTaskCompletionApiImpl(
+      "worker", externalTaskService, mock<SubscriptionRepository>(), FixedFailureRetrySupplier, EngineCommandExecutor { scheduled.add(it) }
+    )
+
+    val result = api.completeTask(CompleteTaskCmd("task") { emptyMap() })
+
+    verifyNoInteractions(externalTaskService)
+    scheduled.single().run()
+    assertThat(result).isCompleted
+    verify(externalTaskService).complete("task", "worker", emptyMap())
+  }
+
 }

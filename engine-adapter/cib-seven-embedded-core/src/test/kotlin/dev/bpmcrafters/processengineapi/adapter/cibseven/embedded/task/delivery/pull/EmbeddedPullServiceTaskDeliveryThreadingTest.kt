@@ -1,6 +1,7 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull
 
 import dev.bpmcrafters.processengineapi.adapter.cibseven.common.task.ExternalTaskNotFoundException
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.shared.EngineCommandExecutor
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.CibSevenServiceTaskCompletionApiImpl
 import dev.bpmcrafters.processengineapi.impl.task.InMemSubscriptionRepository
 import dev.bpmcrafters.processengineapi.impl.task.TaskSubscriptionHandle
@@ -41,6 +42,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.MILLISECONDS
@@ -270,13 +272,15 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
   fun `missing task wrapped by the handler ends delivery without reporting failure`() {
     val missing = NotFoundException("Cannot find external task with id '1'")
     doThrow(missing).whenever(externalTaskService).complete(eq("1"), eq(workerId), any())
-    val completionApi = CibSevenServiceTaskCompletionApiImpl(workerId, externalTaskService, subscriptionRepository, mock())
+    val completionApi = CibSevenServiceTaskCompletionApiImpl(
+      workerId, externalTaskService, subscriptionRepository, mock(), EngineCommandExecutor { it.run() }
+    )
     lateinit var completionFailure: Throwable
     subscribe(missingTopic) { taskId ->
-      val failure = assertThrows<ExternalTaskNotFoundException> {
-        completionApi.completeTask(CompleteTaskCmd(taskId) { emptyMap() })
+      val failure = assertThrows<ExecutionException> {
+        completionApi.completeTask(CompleteTaskCmd(taskId) { emptyMap() }).get()
       }
-      completionFailure = failure
+      completionFailure = requireNotNull(failure.cause)
       throw RuntimeException(failure)
     }
     doReturn(listOf(lockedTask("1", missingTopic, retries = 2))).whenever(fetchAndLockBuilder).execute()

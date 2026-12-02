@@ -61,7 +61,8 @@ class CibSevenEmbeddedProcessTestHelper(
 
   override fun getUserTaskCompletionApi(): UserTaskCompletionApi = CibSevenUserTaskCompletionApiImpl(
     taskService = processEngine.taskService,
-    subscriptionRepository = subscriptionRepository
+    subscriptionRepository = subscriptionRepository,
+    commandExecutor = EngineCommandExecutor { it.run() }
   )
 
   override fun getServiceTaskCompletionApi(): ServiceTaskCompletionApi = CibSevenServiceTaskCompletionApiImpl(
@@ -71,7 +72,8 @@ class CibSevenEmbeddedProcessTestHelper(
     failureRetrySupplier = LinearMemoryFailureRetrySupplier(
       retry = 1,
       retryTimeout = 10
-    )
+    ),
+    commandExecutor = EngineCommandExecutor { it.run() }
   )
 
   override fun triggerPullingUserTaskDeliveryManually() = embeddedPullUserTaskDelivery.refresh()
