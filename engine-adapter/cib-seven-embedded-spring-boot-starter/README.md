@@ -42,7 +42,6 @@ Choose **[cib-seven-embedded-core](../cib-seven-embedded-core/)** when:
 - **Centralized YAML config** - All settings under `dev.bpm-crafters.process-api.adapter.cib-seven-embedded`
 - **Service tasks** - Worker ID, lock time, retry timeout, polling rate
 - **User tasks** - Delivery strategy, polling rate, initial pull
-- **Validation** - Spring Boot validation for configuration properties
 
 ### Task Delivery Strategies
 
@@ -212,7 +211,7 @@ See the [java-cib-seven-embedded example](../../examples/java-cib-seven-embedded
 **Core:**
 
 - **cib-seven-embedded-core** - Core adapter implementation (all APIs)
-- **Spring Boot** - Auto-configuration, validation, scheduling
+- **Spring Boot** - Auto-configuration, scheduling
 - **CIB Seven Spring Boot Starter** (provided) - CIB Seven process engine integration
 
 **Build-time:**
