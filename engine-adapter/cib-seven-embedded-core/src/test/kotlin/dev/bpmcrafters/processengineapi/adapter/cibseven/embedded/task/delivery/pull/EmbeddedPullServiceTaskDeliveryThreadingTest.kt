@@ -1,13 +1,19 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull
 
+import dev.bpmcrafters.processengineapi.adapter.cibseven.common.task.ExternalTaskNotFoundException
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.CibSevenServiceTaskCompletionApiImpl
 import dev.bpmcrafters.processengineapi.impl.task.InMemSubscriptionRepository
 import dev.bpmcrafters.processengineapi.impl.task.TaskSubscriptionHandle
 import dev.bpmcrafters.processengineapi.task.TaskInformation
+import dev.bpmcrafters.processengineapi.task.CompleteTaskCmd
 import dev.bpmcrafters.processengineapi.task.TaskType
+import dev.bpmcrafters.processengineapi.test.assertMissingTaskLoggedOnce
+import dev.bpmcrafters.processengineapi.test.captureAdapterLogs
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.untilAsserted
 import org.cibseven.bpm.engine.ExternalTaskService
+import org.cibseven.bpm.engine.exception.NotFoundException
 import org.cibseven.bpm.engine.externaltask.ExternalTask
 import org.cibseven.bpm.engine.externaltask.ExternalTaskQuery
 import org.cibseven.bpm.engine.externaltask.ExternalTaskQueryBuilder
@@ -18,6 +24,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.RETURNS_SELF
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -27,6 +35,7 @@ import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -45,6 +54,7 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
   private val fastTopic = "fast-topic"
   private val failingTopic = "failing-topic"
   private val erroringTopic = "erroring-topic"
+  private val missingTopic = "missing-topic"
   private val configuredRetries = 3
 
   private val externalTaskService = mock<ExternalTaskService>()
@@ -254,6 +264,38 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
 
     await untilAsserted { assertThat(terminatedTaskIds).containsExactly("erroring") }
     verify(externalTaskService).handleFailure("erroring", workerId, "missing class", 1, 10_000)
+  }
+
+  @Test
+  fun `missing task wrapped by the handler ends delivery without reporting failure`() {
+    val missing = NotFoundException("Cannot find external task with id '1'")
+    doThrow(missing).whenever(externalTaskService).complete(eq("1"), eq(workerId), any())
+    val completionApi = CibSevenServiceTaskCompletionApiImpl(workerId, externalTaskService, subscriptionRepository, mock())
+    lateinit var completionFailure: Throwable
+    subscribe(missingTopic) { taskId ->
+      val failure = assertThrows<ExternalTaskNotFoundException> {
+        completionApi.completeTask(CompleteTaskCmd(taskId) { emptyMap() })
+      }
+      completionFailure = failure
+      throw RuntimeException(failure)
+    }
+    doReturn(listOf(lockedTask("1", missingTopic, retries = 2))).whenever(fetchAndLockBuilder).execute()
+
+    val logs = captureAdapterLogs {
+      taskDelivery.refresh()
+      await untilAsserted { assertThat(executor.completedTaskCount).isEqualTo(1) }
+    }
+
+    assertAll(
+      { assertMissingTaskLoggedOnce(logs, "1") },
+      { verify(externalTaskService, never()).handleFailure(eq("1"), any(), anyOrNull(), any(), any()) },
+      { assertThat((completionFailure as ExternalTaskNotFoundException).taskId).isEqualTo("1") },
+      { assertThat(completionFailure.cause).isSameAs(missing) },
+      { assertThat(terminatedTaskIds).containsExactly("1") },
+      { assertThat(terminationReasons).containsExactly(TaskInformation.DELETE) },
+      { assertThat(subscriptionRepository.getActiveSubscriptionForTask("1")).isNull() },
+      { assertThat(subscriptionRepository.getTaskSubscriptions().map { it.taskDescriptionKey }).contains(missingTopic) }
+    )
   }
 
   private fun subscribe(topic: String, action: (String) -> Unit) {

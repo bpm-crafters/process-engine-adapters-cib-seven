@@ -1,11 +1,13 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion
 
 import dev.bpmcrafters.processengineapi.Empty
+import dev.bpmcrafters.processengineapi.adapter.cibseven.common.task.ExternalTaskCommandExecutor
 import dev.bpmcrafters.processengineapi.adapter.cibseven.common.threading.withThreadContextClassLoader
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import dev.bpmcrafters.processengineapi.task.*
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.cibseven.bpm.engine.ExternalTaskService
+import org.cibseven.bpm.engine.exception.NotFoundException
 import java.util.concurrent.CompletableFuture
 
 private val logger = KotlinLogging.logger {}
@@ -20,14 +22,21 @@ class CibSevenServiceTaskCompletionApiImpl(
   private val failureRetrySupplier: FailureRetrySupplier
 ) : ServiceTaskCompletionApi {
 
+  private val externalTaskCommandExecutor = ExternalTaskCommandExecutor(subscriptionRepository) { failure, _ ->
+    failure is NotFoundException
+  }
+
   override fun completeTask(cmd: CompleteTaskCmd): CompletableFuture<Empty> {
 
     logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-006: completing service task ${cmd.taskId}." }
-    externalTaskService.complete(
-      cmd.taskId,
-      workerId,
-      cmd.get()
-    )
+    val variables = cmd.get()
+    externalTaskCommandExecutor.execute(cmd.taskId) {
+      externalTaskService.complete(
+        cmd.taskId,
+        workerId,
+        variables
+      )
+    }
     subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
       withThreadContextClassLoader(termination) {
         termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
@@ -39,13 +48,16 @@ class CibSevenServiceTaskCompletionApiImpl(
 
   override fun completeTaskByError(cmd: CompleteTaskByErrorCmd): CompletableFuture<Empty> {
     logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-008: throwing error ${cmd.errorCode} in service task ${cmd.taskId}." }
-    externalTaskService.handleBpmnError(
-      cmd.taskId,
-      workerId,
-      cmd.errorCode,
-      cmd.errorMessage,
-      cmd.get()
-    )
+    val variables = cmd.get()
+    externalTaskCommandExecutor.execute(cmd.taskId) {
+      externalTaskService.handleBpmnError(
+        cmd.taskId,
+        workerId,
+        cmd.errorCode,
+        cmd.errorMessage,
+        variables
+      )
+    }
     subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
       withThreadContextClassLoader(termination) {
         termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
@@ -58,14 +70,16 @@ class CibSevenServiceTaskCompletionApiImpl(
   override fun failTask(cmd: FailTaskCmd): CompletableFuture<Empty> {
     logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-010: failing service task ${cmd.taskId}." }
     val (retries, retryTimeoutInSeconds) = failureRetrySupplier.apply(cmd.taskId)
-    externalTaskService.handleFailure(
-      cmd.taskId,
-      workerId,
-      cmd.reason,
-      cmd.errorDetails,
-      cmd.retryCount ?: retries,
-      cmd.retryBackoff?.toMillis() ?: (retryTimeoutInSeconds * 1000)
-    )
+    externalTaskCommandExecutor.execute(cmd.taskId) {
+      externalTaskService.handleFailure(
+        cmd.taskId,
+        workerId,
+        cmd.reason,
+        cmd.errorDetails,
+        cmd.retryCount ?: retries,
+        cmd.retryBackoff?.toMillis() ?: (retryTimeoutInSeconds * 1000)
+      )
+    }
     subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
       withThreadContextClassLoader(termination) {
         termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))

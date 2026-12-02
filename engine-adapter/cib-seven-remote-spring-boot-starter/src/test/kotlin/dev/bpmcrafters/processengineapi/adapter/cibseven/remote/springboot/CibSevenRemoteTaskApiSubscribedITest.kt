@@ -1,6 +1,10 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot
 
 import dev.bpmcrafters.processengineapi.test.ProcessTestHelper
+import org.assertj.core.api.Assertions.assertThat
+import org.cibseven.bpm.client.exception.NotFoundException
+import org.cibseven.bpm.client.exception.RestException
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.springframework.beans.factory.annotation.Autowired
 
 import io.toolisticon.testing.jgiven.GIVEN
@@ -54,6 +58,17 @@ class CibSevenRemoteTaskApiSubscribedITest(
 
     WHEN
       .`complete the external task`()
+  }
+
+  @Test
+  fun `official client classifies CIB seven's missing external task response after process deletion`() {
+    val missing = completeDeletedExternalTask()
+
+    val cause = assertInstanceOf(NotFoundException::class.java, missing.cause)
+    val response = assertInstanceOf(RestException::class.java, cause.cause)
+    assertThat(response.httpStatusCode).isEqualTo(404)
+    assertThat(response.type).isEqualTo("RestException")
+    assertThat(response.message).isEqualTo("External task with id ${missing.taskId} does not exist")
   }
 
 }

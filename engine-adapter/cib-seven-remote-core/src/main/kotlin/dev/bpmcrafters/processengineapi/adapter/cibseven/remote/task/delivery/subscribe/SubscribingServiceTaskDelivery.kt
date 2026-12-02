@@ -1,6 +1,7 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.remote.task.delivery.subscribe
 
 import dev.bpmcrafters.processengineapi.CommonRestrictions
+import dev.bpmcrafters.processengineapi.adapter.cibseven.common.task.ExternalTaskNotFoundException
 import dev.bpmcrafters.processengineapi.adapter.cibseven.common.threading.withThreadContextClassLoader
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.task.delivery.ServiceTaskDelivery
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
@@ -53,6 +54,10 @@ class SubscribingServiceTaskDelivery(
                     }
                     logger.debug { "PROCESS-ENGINE-C7-REMOTE-032: successfully delivered service task ${externalTask.id}." }
                   } catch (e: Exception) {
+                    val taskId = externalTask.id
+                    if (ExternalTaskNotFoundException.matches(e, taskId)) {
+                      return@handler
+                    }
                     val jobRetries: Int = externalTask.retries?.minus(1) ?: retries
                     val failureMessage = "PROCESS-ENGINE-C7-REMOTE-033: failing delivering task ${externalTask.id}: ${e.message}"
                     if (jobRetries > 0) logger.warn(e) { failureMessage } else logger.error(e) { failureMessage }

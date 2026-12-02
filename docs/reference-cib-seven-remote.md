@@ -64,6 +64,12 @@ The delivery strategy controls only adapter-managed delivery:
 - `custom` service-task delivery provides neither delivery nor a `ServiceTaskCompletionApi`: the custom integration
   owns both, including the matching lock and worker context.
 
+If CIB Seven confirms that a service task disappeared before a completion, BPMN error, or failure command reached it,
+the command future fails with the adapter's `ExternalTaskNotFoundException`. Both remote delivery strategies log
+the rejected command once at `DEBUG`, even if the handler ignores the future, and end the local delivery with reason
+`DELETE`. If the exception propagates out of the handler, the adapter skips a follow-up failure command. Other HTTP
+404 responses follow normal failure handling.
+
 ## Task client operations
 
 In CIB Seven's REST API the task identity-link and (local) variable operations live on their own OpenAPI

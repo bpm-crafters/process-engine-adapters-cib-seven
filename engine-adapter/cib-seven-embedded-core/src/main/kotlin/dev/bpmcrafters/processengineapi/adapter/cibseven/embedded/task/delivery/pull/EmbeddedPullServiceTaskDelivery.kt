@@ -1,6 +1,7 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull
 
 import dev.bpmcrafters.processengineapi.CommonRestrictions
+import dev.bpmcrafters.processengineapi.adapter.cibseven.common.task.ExternalTaskNotFoundException
 import dev.bpmcrafters.processengineapi.adapter.cibseven.common.threading.withThreadContextClassLoader
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.ExternalServiceTaskDelivery
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.toTaskInformation
@@ -108,6 +109,9 @@ class EmbeddedPullServiceTaskDelivery(
       }
       logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-032: successfully delivered service task ${lockedTask.id}." }
     } catch (e: Throwable) {
+      if (ExternalTaskNotFoundException.matches(e, lockedTask.id)) {
+        return
+      }
       val jobRetries: Int = lockedTask.retries?.minus(1) ?: retries
       val failureMessage = "PROCESS-ENGINE-CIB7-EMBEDDED-033: failing delivering task ${lockedTask.id}: ${e.message}"
       if (jobRetries > 0) logger.warn(e) { failureMessage } else logger.error(e) { failureMessage }
