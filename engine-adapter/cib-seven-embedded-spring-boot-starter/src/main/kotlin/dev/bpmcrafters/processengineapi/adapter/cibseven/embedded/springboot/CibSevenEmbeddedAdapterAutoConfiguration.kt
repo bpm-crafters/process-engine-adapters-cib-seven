@@ -120,8 +120,12 @@ class CibSevenEmbeddedAdapterAutoConfiguration {
 
   @Bean("cib-seven-embedded-user-task-modification-api")
   @Qualifier("cib-seven-embedded-user-task-modification-api")
-  fun userTaskModificationApi(taskService: TaskService): UserTaskModificationApi = CibSevenUserTaskModificationApiImpl(
-    taskService = taskService
+  fun userTaskModificationApi(
+    taskService: TaskService,
+    commandExecutor: EngineCommandExecutor
+  ): UserTaskModificationApi = CibSevenUserTaskModificationApiImpl(
+    taskService = taskService,
+    commandExecutor = commandExecutor
   )
 
   @Bean
@@ -148,13 +152,15 @@ class CibSevenEmbeddedAdapterAutoConfiguration {
     adapterProperties: CibSevenEmbeddedAdapterProperties,
     @Qualifier("cib-seven-embedded-failure-retry-supplier")
     failureRetrySupplier: FailureRetrySupplier,
+    commandExecutor: EngineCommandExecutor,
     observers: ObjectProvider<TaskExecutionObserver>
   ): ServiceTaskCompletionApi {
     val completionApi = CibSevenServiceTaskCompletionApiImpl(
       workerId = adapterProperties.serviceTasks.workerId,
       externalTaskService = externalTaskService,
       subscriptionRepository = subscriptionRepository,
-      failureRetrySupplier = failureRetrySupplier
+      failureRetrySupplier = failureRetrySupplier,
+      commandExecutor = commandExecutor
     )
     return if (observers.orderedStream().findAny().isEmpty) {
       completionApi
@@ -168,11 +174,13 @@ class CibSevenEmbeddedAdapterAutoConfiguration {
   fun userTaskCompletionApi(
     taskService: TaskService,
     subscriptionRepository: SubscriptionRepository,
+    commandExecutor: EngineCommandExecutor,
     observers: ObjectProvider<TaskExecutionObserver>
   ): UserTaskCompletionApi {
     val completionApi = CibSevenUserTaskCompletionApiImpl(
       taskService = taskService,
-      subscriptionRepository = subscriptionRepository
+      subscriptionRepository = subscriptionRepository,
+      commandExecutor = commandExecutor
     )
     return if (observers.orderedStream().findAny().isEmpty) {
       completionApi

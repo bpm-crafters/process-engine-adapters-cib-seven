@@ -39,10 +39,10 @@ class CibSevenEmbeddedProcessTestInitializer : ProcessTestInitializer {
       runtimeApis = CibSevenEmbeddedProcessTestRuntimeApis(
         startProcessApi = StartProcessApiImpl(engine.runtimeService, engine.repositoryService, commandExecutor, metadata),
         taskSubscriptionApi = CibSevenTaskSubscriptionApiImpl(subscriptions),
-        userTaskCompletionApi = CibSevenUserTaskCompletionApiImpl(engine.taskService, subscriptions),
-        userTaskModificationApi = CibSevenUserTaskModificationApiImpl(engine.taskService),
+        userTaskCompletionApi = CibSevenUserTaskCompletionApiImpl(engine.taskService, subscriptions, commandExecutor),
+        userTaskModificationApi = CibSevenUserTaskModificationApiImpl(engine.taskService, commandExecutor),
         serviceTaskCompletionApi = CibSevenServiceTaskCompletionApiImpl(
-          workerId, engine.externalTaskService, subscriptions, LinearMemoryFailureRetrySupplier(3, 1)
+          workerId, engine.externalTaskService, subscriptions, LinearMemoryFailureRetrySupplier(3, 1), commandExecutor
         ),
         correlationApi = CorrelationApiImpl(engine.runtimeService, commandExecutor),
         signalApi = SignalApiImpl(engine.runtimeService, commandExecutor),

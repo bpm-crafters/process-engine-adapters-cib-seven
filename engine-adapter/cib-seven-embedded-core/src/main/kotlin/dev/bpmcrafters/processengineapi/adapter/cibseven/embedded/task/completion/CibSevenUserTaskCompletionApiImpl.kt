@@ -2,6 +2,7 @@ package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completi
 
 import dev.bpmcrafters.processengineapi.Empty
 import dev.bpmcrafters.processengineapi.adapter.cibseven.common.threading.withThreadContextClassLoader
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.shared.EngineCommandExecutor
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import dev.bpmcrafters.processengineapi.task.CompleteTaskByErrorCmd
 import dev.bpmcrafters.processengineapi.task.CompleteTaskCmd
@@ -19,38 +20,43 @@ private val logger = KotlinLogging.logger {}
  */
 class CibSevenUserTaskCompletionApiImpl(
   private val taskService: TaskService,
-  private val subscriptionRepository: SubscriptionRepository
+  private val subscriptionRepository: SubscriptionRepository,
+  private val commandExecutor: EngineCommandExecutor
 ) : UserTaskCompletionApi {
 
   override fun completeTask(cmd: CompleteTaskCmd): CompletableFuture<Empty> {
     logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-011: completing user task ${cmd.taskId}." }
-    taskService.complete(
-      cmd.taskId,
-      cmd.get()
-    )
-    subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
-      withThreadContextClassLoader(termination) {
-        termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
+    return commandExecutor.execute {
+      taskService.complete(
+        cmd.taskId,
+        cmd.get()
+      )
+      subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
+        withThreadContextClassLoader(termination) {
+          termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
+        }
+        logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-012: successfully completed user task ${cmd.taskId}." }
       }
-      logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-012: successfully completed user task ${cmd.taskId}." }
+      Empty
     }
-    return CompletableFuture.completedFuture(Empty)
   }
 
   override fun completeTaskByError(cmd: CompleteTaskByErrorCmd): CompletableFuture<Empty> {
     logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-013: throwing error on user task ${cmd.taskId}." }
-    taskService.handleBpmnError(
-      cmd.taskId,
-      cmd.errorCode,
-      cmd.errorMessage,
-      cmd.get()
-    )
-    subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
-      withThreadContextClassLoader(termination) {
-        termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
+    return commandExecutor.execute {
+      taskService.handleBpmnError(
+        cmd.taskId,
+        cmd.errorCode,
+        cmd.errorMessage,
+        cmd.get()
+      )
+      subscriptionRepository.deactivateSubscriptionForTask(cmd.taskId)?.apply {
+        withThreadContextClassLoader(termination) {
+          termination.accept(TaskInformation(cmd.taskId, emptyMap()).withReason(TaskInformation.COMPLETE))
+        }
+        logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-014: successfully thrown error on user task ${cmd.taskId}." }
       }
-      logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-014: successfully thrown error on user task ${cmd.taskId}." }
+      Empty
     }
-    return CompletableFuture.completedFuture(Empty)
   }
 }
