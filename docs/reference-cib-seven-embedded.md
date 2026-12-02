@@ -61,6 +61,12 @@ the command throws the adapter's `ExternalTaskNotFoundException`. The adapter lo
 `DEBUG` and ends the local delivery with reason `DELETE`. If the exception propagates out of the handler, the adapter
 skips a follow-up failure command.
 
+When a failure command omits the retry count, the default `LinearMemoryFailureRetrySupplier` counts the retries of the
+task in memory, starting from the configured `retries`. If the command omits the backoff, the configured retry timeout
+still applies. The supplier releases a task's retry state once the task is completed, fails for the last time or no
+longer exists, and evicts the least recently used retry state above 10,000 tracked tasks per adapter instance. If an
+evicted task is retried again, its count starts from the configured retries.
+
 ## Engine Command Executor
 
 `EngineCommandExecutor` is an embedded-adapter-specific class that controls how the four core API calls
