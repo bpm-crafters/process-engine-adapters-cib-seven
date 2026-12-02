@@ -20,6 +20,9 @@ First of all, add the corresponding adapter to your project's classpath:
 The REST client is generated at build time from CIB Seven's official OpenAPI document
 (`org.cibseven.bpm:cibseven-engine-rest-openapi`), so client and engine never drift.
 
+Declare `org.springframework.boot:spring-boot-starter-validation` in your application if you use Bean Validation.
+The adapter does not bring it.
+
 And finally, add the following configuration to your configuration properties. Here is a version for `application.yaml`:
 
 ```yaml
