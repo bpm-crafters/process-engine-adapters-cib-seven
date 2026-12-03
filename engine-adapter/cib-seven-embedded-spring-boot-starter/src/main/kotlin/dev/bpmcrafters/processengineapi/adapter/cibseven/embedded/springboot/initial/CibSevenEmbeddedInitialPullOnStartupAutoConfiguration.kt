@@ -5,6 +5,7 @@ import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.*
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.conditions.CibSevenEmbeddedAdapterEnabledCondition
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.conditions.CibSevenEmbeddedAdapterUserTaskInitialPullEnabledCondition
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.conditions.CibSevenEmbeddedAdapterServiceTaskInitialPullEnabledCondition
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDeliveryMetrics
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycle
 import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationPhase
@@ -68,12 +69,14 @@ class CibSevenEmbeddedInitialPullOnStartupAutoConfiguration {
     subscriptionRepository: SubscriptionRepository,
     adapterProperties: CibSevenEmbeddedAdapterProperties,
     @Qualifier("cib-seven-embedded-service-task-worker-executor")
-    executorService: ThreadPoolExecutor
+    executorService: ThreadPoolExecutor,
+    metrics: EmbeddedPullServiceTaskDeliveryMetrics,
   ) = CibSevenEmbeddedInitialPullServiceTasksDeliveryBinding(
     externalTaskService = externalTaskService,
     subscriptionRepository = subscriptionRepository,
     adapterProperties = adapterProperties,
-    executorService = executorService
+    executorService = executorService,
+    metrics = metrics,
   ).also { binding ->
     lifecycle.registerParticipant(ProcessApplicationPhase.RUNNING - 20) { binding.pullServiceTasks() }
   }

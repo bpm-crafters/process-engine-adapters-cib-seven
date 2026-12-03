@@ -10,6 +10,7 @@ import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.con
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.conditions.ConditionalOnServiceTaskDeliveryStrategy
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.conditions.ConditionalOnUserTaskDeliveryStrategy
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDelivery
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDeliveryMetrics
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullUserTaskDelivery
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -81,7 +82,8 @@ class CibSevenEmbeddedSchedulingAutoConfiguration {
     externalTaskService: ExternalTaskService,
     adapterProperties: CibSevenEmbeddedAdapterProperties,
     @Qualifier("cib-seven-embedded-service-task-worker-executor")
-    executorService: ThreadPoolExecutor
+    executorService: ThreadPoolExecutor,
+    metrics: EmbeddedPullServiceTaskDeliveryMetrics,
   ) = EmbeddedPullServiceTaskDelivery(
     subscriptionRepository = subscriptionRepository,
     externalTaskService = externalTaskService,
@@ -90,7 +92,8 @@ class CibSevenEmbeddedSchedulingAutoConfiguration {
     lockDurationInSeconds = adapterProperties.serviceTasks.lockTimeInSeconds,
     retryTimeoutInSeconds = adapterProperties.serviceTasks.retryTimeoutInSeconds,
     retries = adapterProperties.serviceTasks.retries,
-    executorService = executorService
+    executorService = executorService,
+    metrics = metrics,
   )
 
   @Bean("cib-seven-embedded-process-definition-meta-data-resolver")
