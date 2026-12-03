@@ -3,6 +3,9 @@ package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery
 import dev.bpmcrafters.processengineapi.adapter.cibseven.common.task.ExternalTaskNotFoundException
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.shared.EngineCommandExecutor
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.CibSevenServiceTaskCompletionApiImpl
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDeliveryMetrics.DropReason.EXPIRED_WHILE_IN_QUEUE
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDeliveryMetrics.DropReason.NO_MATCHING_SUBSCRIPTIONS
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDeliveryMetrics.FetchAndLockSkipReason.QUEUE_FULL
 import dev.bpmcrafters.processengineapi.impl.task.InMemSubscriptionRepository
 import dev.bpmcrafters.processengineapi.impl.task.TaskSubscriptionHandle
 import dev.bpmcrafters.processengineapi.task.TaskInformation
@@ -40,6 +43,9 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.Duration
+import java.time.Instant
+import java.util.Date
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -64,6 +70,7 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
   private val existingTasksQuery = mock<ExternalTaskQuery>(defaultAnswer = RETURNS_SELF)
   private val subscriptionRepository = InMemSubscriptionRepository()
   private val executor = ThreadPoolExecutor(2, 2, 0, MILLISECONDS, LinkedBlockingQueue())
+  private val metrics = mock<EmbeddedPullServiceTaskDeliveryMetrics>()
 
   private val taskDelivery = EmbeddedPullServiceTaskDelivery(
     externalTaskService = externalTaskService,
@@ -74,6 +81,7 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
     retryTimeoutInSeconds = 10,
     retries = configuredRetries,
     executorService = executor,
+    metrics = metrics,
   )
 
   private val slowTasksMayFinish = CountDownLatch(1)
@@ -131,11 +139,57 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
     taskDelivery.refresh()
     taskDelivery.refresh()
 
-    inOrder(externalTaskService) {
+    inOrder(externalTaskService, metrics) {
       verify(externalTaskService).fetchAndLock(2, workerId)
       verify(externalTaskService).fetchAndLock(1, workerId)
+      verify(metrics).incrementFetchAndLockTasksSkippedCounter(QUEUE_FULL)
     }
     verify(externalTaskService, times(2)).fetchAndLock(any(), any())
+  }
+
+  @Test
+  fun `records fetched, completed and timed deliveries per topic`() {
+    doReturn(listOf(lockedTask("fast-1", fastTopic), lockedTask("fast-2", fastTopic)))
+      .whenever(fetchAndLockBuilder).execute()
+
+    taskDelivery.refresh()
+
+    await untilAsserted { verify(metrics, times(2)).incrementCompletedTasksCounter(fastTopic) }
+    verify(metrics).incrementFetchedAndLockedTasksCounter(fastTopic, 2)
+    verify(metrics, times(2)).recordTaskQueueTime(eq(fastTopic), any())
+    verify(metrics, times(2)).recordTaskExecutionTime(eq(fastTopic), any())
+  }
+
+  @Test
+  fun `task without matching subscription is dropped`() {
+    doReturn(listOf(lockedTask("unknown", "unknown-topic"))).whenever(fetchAndLockBuilder).execute()
+
+    taskDelivery.refresh()
+
+    verify(metrics).incrementDroppedTasksCounter("unknown-topic", NO_MATCHING_SUBSCRIPTIONS)
+    assertThat(executor.taskCount).isZero()
+  }
+
+  @Test
+  fun `task whose lock expired while waiting in the queue is dropped without delivery`() {
+    val expiredTask = lockedTask("expired", fastTopic, lockExpiration = Instant.now().minusSeconds(1))
+    doReturn(listOf(expiredTask)).whenever(fetchAndLockBuilder).execute()
+
+    taskDelivery.refresh()
+
+    await untilAsserted { verify(metrics).incrementDroppedTasksCounter(fastTopic, EXPIRED_WHILE_IN_QUEUE) }
+    assertThat(startedTaskIds).isEmpty()
+    verify(metrics, never()).incrementCompletedTasksCounter(any())
+  }
+
+  @Test
+  fun `reports the number of tasks still locked by the worker`() {
+    doReturn(3L).whenever(existingTasksQuery).count()
+
+    taskDelivery.refresh()
+
+    verify(existingTasksQuery).workerId(workerId)
+    assertThat(taskDelivery.stillLockedTasksGauge.get()).isEqualTo(3)
   }
 
   @Test
@@ -199,6 +253,7 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
     taskDelivery.refresh()
 
     await untilAsserted { assertThat(terminatedTaskIds).containsExactly("fast") }
+    verify(metrics).incrementTerminatedTasksCounter(fastTopic)
   }
 
   @Test
@@ -212,6 +267,8 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
     assertThat(terminationReasons).containsExactly(TaskInformation.DELETE)
     assertThat(subscriptionRepository.getActiveSubscriptionForTask("failing")).isNull()
     verify(externalTaskService).handleFailure(eq("failing"), eq(workerId), eq("handler failed"), any(), any())
+    verify(metrics).incrementFailedTasksCounter(failingTopic)
+    verify(metrics, never()).incrementCompletedTasksCounter(any())
   }
 
   @Test
@@ -318,10 +375,16 @@ internal class EmbeddedPullServiceTaskDeliveryThreadingTest {
     )
   }
 
-  private fun lockedTask(id: String, topic: String, retries: Int? = null): LockedExternalTask = mock {
+  private fun lockedTask(
+    id: String,
+    topic: String,
+    retries: Int? = null,
+    lockExpiration: Instant = Instant.now().plus(Duration.ofMinutes(1)),
+  ): LockedExternalTask = mock {
     on { this.id } doReturn id
     on { topicName } doReturn topic
     on { this.retries } doReturn retries
     on { variables } doReturn Variables.createVariables()
+    on { lockExpirationTime } doReturn Date.from(lockExpiration)
   }
 }

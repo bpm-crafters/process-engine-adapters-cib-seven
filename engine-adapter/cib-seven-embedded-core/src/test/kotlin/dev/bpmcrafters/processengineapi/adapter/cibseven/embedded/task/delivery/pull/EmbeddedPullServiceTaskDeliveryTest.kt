@@ -9,14 +9,18 @@ import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.untilAsserted
 import org.cibseven.bpm.engine.ExternalTaskService
+import org.cibseven.bpm.engine.externaltask.ExternalTaskQuery
 import org.cibseven.bpm.engine.externaltask.ExternalTaskQueryBuilder
 import org.cibseven.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder
 import org.cibseven.bpm.engine.externaltask.LockedExternalTask
 import org.cibseven.bpm.engine.variable.Variables
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.RETURNS_SELF
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import java.time.Instant
+import java.util.Date
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -40,7 +44,8 @@ class EmbeddedPullServiceTaskDeliveryTest {
     lockDurationInSeconds = DEFAULT_LOCK_DURATION_SECONDS,
     retryTimeoutInSeconds = 10L,
     retries = 3,
-    executorService = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
+    executorService = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()),
+    metrics = NoOpPullServiceTaskDeliveryMetrics(),
   )
 
   @Test
@@ -168,6 +173,7 @@ class EmbeddedPullServiceTaskDeliveryTest {
       on { topicName }.thenReturn("test-topic")
       on { variables }.thenReturn(Variables.createVariables())
       on { retries }.thenReturn(3)
+      on { lockExpirationTime }.thenReturn(Date.from(Instant.now().plusSeconds(60)))
     }
     val topicBuilder: ExternalTaskQueryTopicBuilder = mock {
       on { enableCustomObjectDeserialization() }.thenReturn(mock)
@@ -177,6 +183,7 @@ class EmbeddedPullServiceTaskDeliveryTest {
       on { execute() }.thenReturn(listOf(lockedTask))
     }
     whenever(externalTaskService.fetchAndLock(any(), any())).thenReturn(queryBuilder)
+    whenever(externalTaskService.createExternalTaskQuery()).thenReturn(mock<ExternalTaskQuery>(defaultAnswer = RETURNS_SELF))
 
     // An isolated class loader (no parent) that cannot see application classes, emulating a fat-jar worker thread.
     val workerContextClassLoader = object : ClassLoader(null) {}
@@ -188,7 +195,8 @@ class EmbeddedPullServiceTaskDeliveryTest {
       lockDurationInSeconds = DEFAULT_LOCK_DURATION_SECONDS,
       retryTimeoutInSeconds = 10L,
       retries = 3,
-      executorService = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue(), ThreadContextClassLoaderThreadFactory(workerContextClassLoader))
+      executorService = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue(), ThreadContextClassLoaderThreadFactory(workerContextClassLoader)),
+      metrics = NoOpPullServiceTaskDeliveryMetrics(),
     )
 
     deliveryWithIsolatedWorker.refresh()
