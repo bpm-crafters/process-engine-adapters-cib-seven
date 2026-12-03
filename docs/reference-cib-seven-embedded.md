@@ -56,10 +56,25 @@ the real type, you want to access if reading the field. For this purpose, `TaskI
 | topicName            | String         | Topic name (from BPMN) for external task                   | topic_approve                 |
 | creationDate         | OffsetDateTime | Time stamp of task creation formatted as ISO-8601 in UTC   | 2025-05-01T10:00:00.000Z      |
 
+If CIB Seven confirms that a service task disappeared before a completion, BPMN error, or failure command reached it,
+the command future fails with the adapter's `ExternalTaskNotFoundException`. The adapter logs the rejected command
+once at `DEBUG`, even if the handler ignores the future, and ends the local delivery with reason `DELETE`. If the
+exception propagates out of the handler, the adapter skips a follow-up failure command.
+
+When a failure command omits the retry count, the default `LinearMemoryFailureRetrySupplier` counts the retries of the
+task in memory, starting from the configured `retries`. If the command omits the backoff, the configured retry timeout
+still applies. The supplier releases a task's retry state once the task is completed, fails for the last time or no
+longer exists, and evicts the least recently used retry state above 10,000 tracked tasks per adapter instance. If an
+evicted task is retried again, its count starts from the configured retries.
+
 ## Engine Command Executor
 
-`EngineCommandExecutor` is an embedded-adapter-specific class that controls how the four core API calls
-(`correlateMessage`, `sendSignal`, `startProcess`, `deploy`) are dispatched to the embedded CIB Seven engine.
+`EngineCommandExecutor` is an embedded-adapter-specific class that controls how the API calls are dispatched to the
+embedded CIB Seven engine: `correlateMessage`, `sendSignal`, `startProcess`, `deploy`, the service and user task
+completion commands and the user task modification commands.
+
+Engine failures always complete the returned future exceptionally, also with a same-thread executor, so read them
+with `join()` or `get()` instead of catching them around the call.
 
 By default, all engine calls are submitted asynchronously to `ForkJoinPool.commonPool()`. This means they run on a
 **different thread** from the caller and do **not** participate in the caller's `@Transactional` context — a rollback

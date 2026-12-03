@@ -8,10 +8,13 @@ import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.process.Cachin
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.process.StartProcessApiImpl
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.shared.EngineCommandExecutor
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.conditions.CibSevenEmbeddedAdapterEnabledCondition
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.schedule.DefaultPullServiceTaskDeliveryMetrics
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.CibSevenServiceTaskCompletionApiImpl
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.CibSevenUserTaskCompletionApiImpl
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.FailureRetrySupplier
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.LinearMemoryFailureRetrySupplier
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDeliveryMetrics
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.NoOpPullServiceTaskDeliveryMetrics
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.modification.CibSevenUserTaskModificationApiImpl
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.subscription.CibSevenTaskSubscriptionApiImpl
 import dev.bpmcrafters.processengineapi.correlation.CorrelationApi
@@ -28,6 +31,7 @@ import dev.bpmcrafters.processengineapi.task.TaskSubscriptionApi
 import dev.bpmcrafters.processengineapi.task.UserTaskCompletionApi
 import dev.bpmcrafters.processengineapi.task.UserTaskModificationApi
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.micrometer.core.instrument.MeterRegistry
 import io.toolisticon.spring.condition.ConditionalOnMissingQualifiedBean
 import jakarta.annotation.PostConstruct
 import org.cibseven.bpm.engine.ExternalTaskService
@@ -36,11 +40,12 @@ import org.cibseven.bpm.engine.RuntimeService
 import org.cibseven.bpm.engine.TaskService
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.boot.autoconfigure.AutoConfiguration
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Conditional
-import org.springframework.context.annotation.Configuration
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.LinkedBlockingQueue
@@ -49,7 +54,12 @@ import java.util.concurrent.Executors
 
 private val logger = KotlinLogging.logger {}
 
-@Configuration
+@AutoConfiguration(
+  afterName = [
+    "org.springframework.boot.actuate.autoconfigure.metrics.CompositeMeterRegistryAutoConfiguration",
+    "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration"
+  ]
+)
 @EnableConfigurationProperties(CibSevenEmbeddedAdapterProperties::class)
 @Conditional(CibSevenEmbeddedAdapterEnabledCondition::class)
 class CibSevenEmbeddedAdapterAutoConfiguration {
@@ -120,9 +130,24 @@ class CibSevenEmbeddedAdapterAutoConfiguration {
 
   @Bean("cib-seven-embedded-user-task-modification-api")
   @Qualifier("cib-seven-embedded-user-task-modification-api")
-  fun userTaskModificationApi(taskService: TaskService): UserTaskModificationApi = CibSevenUserTaskModificationApiImpl(
-    taskService = taskService
+  fun userTaskModificationApi(
+    taskService: TaskService,
+    commandExecutor: EngineCommandExecutor
+  ): UserTaskModificationApi = CibSevenUserTaskModificationApiImpl(
+    taskService = taskService,
+    commandExecutor = commandExecutor
   )
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnBean(MeterRegistry::class)
+  fun defaultEmbeddedPullServiceTaskDeliveryMetrics(registry: MeterRegistry): EmbeddedPullServiceTaskDeliveryMetrics =
+    DefaultPullServiceTaskDeliveryMetrics(registry)
+
+  @Bean
+  @ConditionalOnMissingBean(EmbeddedPullServiceTaskDeliveryMetrics::class, MeterRegistry::class)
+  fun noOpEmbeddedPullServiceTaskDeliveryMetrics(): EmbeddedPullServiceTaskDeliveryMetrics =
+    NoOpPullServiceTaskDeliveryMetrics()
 
   @Bean
   @ConditionalOnMissingBean
@@ -148,13 +173,15 @@ class CibSevenEmbeddedAdapterAutoConfiguration {
     adapterProperties: CibSevenEmbeddedAdapterProperties,
     @Qualifier("cib-seven-embedded-failure-retry-supplier")
     failureRetrySupplier: FailureRetrySupplier,
+    commandExecutor: EngineCommandExecutor,
     observers: ObjectProvider<TaskExecutionObserver>
   ): ServiceTaskCompletionApi {
     val completionApi = CibSevenServiceTaskCompletionApiImpl(
       workerId = adapterProperties.serviceTasks.workerId,
       externalTaskService = externalTaskService,
       subscriptionRepository = subscriptionRepository,
-      failureRetrySupplier = failureRetrySupplier
+      failureRetrySupplier = failureRetrySupplier,
+      commandExecutor = commandExecutor
     )
     return if (observers.orderedStream().findAny().isEmpty) {
       completionApi
@@ -168,11 +195,13 @@ class CibSevenEmbeddedAdapterAutoConfiguration {
   fun userTaskCompletionApi(
     taskService: TaskService,
     subscriptionRepository: SubscriptionRepository,
+    commandExecutor: EngineCommandExecutor,
     observers: ObjectProvider<TaskExecutionObserver>
   ): UserTaskCompletionApi {
     val completionApi = CibSevenUserTaskCompletionApiImpl(
       taskService = taskService,
-      subscriptionRepository = subscriptionRepository
+      subscriptionRepository = subscriptionRepository,
+      commandExecutor = commandExecutor
     )
     return if (observers.orderedStream().findAny().isEmpty) {
       completionApi

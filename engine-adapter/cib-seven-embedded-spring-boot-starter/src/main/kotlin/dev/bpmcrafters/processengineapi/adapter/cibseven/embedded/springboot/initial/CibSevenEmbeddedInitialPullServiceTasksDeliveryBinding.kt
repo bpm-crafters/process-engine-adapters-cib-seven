@@ -2,6 +2,7 @@ package dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.in
 
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.CibSevenEmbeddedAdapterProperties
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDelivery
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDeliveryMetrics
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.cibseven.bpm.engine.ExternalTaskService
@@ -18,7 +19,8 @@ open class CibSevenEmbeddedInitialPullServiceTasksDeliveryBinding(
   externalTaskService: ExternalTaskService,
   subscriptionRepository: SubscriptionRepository,
   private val adapterProperties: CibSevenEmbeddedAdapterProperties,
-  private val executorService: ThreadPoolExecutor
+  private val executorService: ThreadPoolExecutor,
+  metrics: EmbeddedPullServiceTaskDeliveryMetrics,
 ) {
 
   private val pullDelivery = EmbeddedPullServiceTaskDelivery(
@@ -30,6 +32,7 @@ open class CibSevenEmbeddedInitialPullServiceTasksDeliveryBinding(
     retryTimeoutInSeconds = adapterProperties.serviceTasks.retryTimeoutInSeconds,
     retries = adapterProperties.serviceTasks.retries,
     executorService = executorService,
+    metrics = metrics,
   )
 
   open fun pullServiceTasks() {

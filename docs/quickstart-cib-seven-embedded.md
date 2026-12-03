@@ -16,6 +16,9 @@ First of all, add the corresponding adapter to your project's classpath:
 </dependency>
 ```
 
+Declare `org.springframework.boot:spring-boot-starter-validation` in your application if you use Bean Validation.
+The adapter does not bring it.
+
 And finally, add the following configuration to your configuration properties. Here is a version for `application.yaml`:
 
 ```yaml

@@ -6,6 +6,7 @@ import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completio
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.completion.LinearMemoryFailureRetrySupplier
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullServiceTaskDelivery
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.EmbeddedPullUserTaskDelivery
+import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.delivery.pull.NoOpPullServiceTaskDeliveryMetrics
 import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.task.subscription.CibSevenTaskSubscriptionApiImpl
 import dev.bpmcrafters.processengineapi.impl.task.InMemSubscriptionRepository
 import dev.bpmcrafters.processengineapi.process.ProcessInformation
@@ -45,7 +46,8 @@ class CibSevenEmbeddedProcessTestHelper(
     lockDurationInSeconds = 10L,
     retryTimeoutInSeconds = 10L,
     retries = 3,
-    executorService = ThreadPoolExecutor(3, 3, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
+    executorService = ThreadPoolExecutor(3, 3, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()),
+    metrics = NoOpPullServiceTaskDeliveryMetrics(),
   )
 
   override fun getStartProcessApi(): StartProcessApi = StartProcessApiImpl(
@@ -61,7 +63,8 @@ class CibSevenEmbeddedProcessTestHelper(
 
   override fun getUserTaskCompletionApi(): UserTaskCompletionApi = CibSevenUserTaskCompletionApiImpl(
     taskService = processEngine.taskService,
-    subscriptionRepository = subscriptionRepository
+    subscriptionRepository = subscriptionRepository,
+    commandExecutor = EngineCommandExecutor { it.run() }
   )
 
   override fun getServiceTaskCompletionApi(): ServiceTaskCompletionApi = CibSevenServiceTaskCompletionApiImpl(
@@ -71,7 +74,8 @@ class CibSevenEmbeddedProcessTestHelper(
     failureRetrySupplier = LinearMemoryFailureRetrySupplier(
       retry = 1,
       retryTimeout = 10
-    )
+    ),
+    commandExecutor = EngineCommandExecutor { it.run() }
   )
 
   override fun triggerPullingUserTaskDeliveryManually() = embeddedPullUserTaskDelivery.refresh()

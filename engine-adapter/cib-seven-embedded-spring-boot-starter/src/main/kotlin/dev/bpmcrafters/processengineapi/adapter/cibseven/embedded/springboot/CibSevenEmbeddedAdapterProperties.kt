@@ -4,11 +4,9 @@ import dev.bpmcrafters.processengineapi.adapter.cibseven.embedded.springboot.Cib
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.DeprecatedConfigurationProperty
 import org.springframework.boot.context.properties.NestedConfigurationProperty
-import org.springframework.validation.annotation.Validated
 import java.time.Duration
 
 @ConfigurationProperties(prefix = DEFAULT_PREFIX)
-@Validated
 class CibSevenEmbeddedAdapterProperties(
   /**
    * Flag, controlling if the CIB-seven adapter is active.

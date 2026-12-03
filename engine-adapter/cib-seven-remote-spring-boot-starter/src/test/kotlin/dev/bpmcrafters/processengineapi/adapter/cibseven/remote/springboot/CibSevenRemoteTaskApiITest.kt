@@ -1,5 +1,6 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import dev.bpmcrafters.processengineapi.task.ChangeDatesModifyTaskCmd.SetFollowUpDateTaskCmd
 import dev.bpmcrafters.processengineapi.task.UserTaskModificationApi
 import dev.bpmcrafters.processengineapi.test.ProcessTestHelper
@@ -11,6 +12,8 @@ import io.toolisticon.testing.jgiven.WHEN
 import org.assertj.core.api.Assertions.assertThat
 import org.cibseven.community.rest.client.api.TaskApi
 import org.cibseven.community.rest.client.dto.TaskDto
+import org.cibseven.community.rest.client.invoker.ApiException
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.test.context.ActiveProfiles
 import java.time.OffsetDateTime
@@ -129,4 +132,15 @@ class CibSevenRemoteTaskApiITest(
     assertEquals(73, updatedTask.priority)
   }
 
+
+  @Test
+  fun `REST client classifies CIB seven's missing external task response after process deletion`() {
+    val missing = completeDeletedExternalTask()
+
+    val cause = assertInstanceOf(ApiException::class.java, missing.cause)
+    val body = ObjectMapper().readTree(cause.responseBody)
+    assertThat(cause.code).isEqualTo(404)
+    assertThat(body.path("type").asText()).isEqualTo("RestException")
+    assertThat(body.path("message").asText()).isEqualTo("External task with id ${missing.taskId} does not exist")
+  }
 }
