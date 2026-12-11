@@ -24,6 +24,8 @@ import org.cibseven.community.rest.client.api.ProcessInstanceApi
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.context.annotation.Bean
 import java.text.SimpleDateFormat
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule as Jackson3KotlinModule
 
 private val logger = KotlinLogging.logger {}
 
@@ -33,7 +35,12 @@ class CibSevenRemoteTestApplication {
 
 
   @Bean
-  fun objectMapper(): ObjectMapper = JacksonDataFormatConfigurator.configureObjectMapper(ObjectMapper())
+  fun objectMapper(): ObjectMapper = ObjectMapper().apply {
+    registerModule(KotlinModule.Builder().build())
+    registerModule(Jdk8Module())
+    registerModule(JavaTimeModule())
+    dateFormat = SimpleDateFormat(ENGINE_DATE_FORMAT)
+  }
 
   @ConditionalOnServiceTaskDeliveryStrategy(
     strategy = REMOTE_SCHEDULED
@@ -89,23 +96,20 @@ class CibSevenRemoteTestApplication {
 
 }
 
+private const val ENGINE_DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSz"
+
 /**
- * Configured SPIN Jackson Mapper.
+ * Configured SPIN Jackson 3 Mapper of the external task client.
+ * Java time and `Optional` support are built into Jackson 3, so only the Kotlin module is added.
  * Don't forget to look into **META-INF/services**
  */
 class JacksonDataFormatConfigurator : DataFormatConfigurator<JacksonJsonDataFormat> {
 
-  companion object {
-    fun configureObjectMapper(objectMapper: ObjectMapper) = objectMapper.apply {
-      registerModule(KotlinModule.Builder().build())
-      registerModule(Jdk8Module())
-      registerModule(JavaTimeModule())
-      dateFormat = SimpleDateFormat("yyyy-MM-dd'T'hh:MM:ss.SSSz")
-    }
-  }
-
   override fun configure(dataFormat: JacksonJsonDataFormat) {
-    configureObjectMapper(dataFormat.objectMapper)
+    dataFormat.objectMapper = (dataFormat.objectMapper as JsonMapper).rebuild()
+      .addModule(Jackson3KotlinModule.Builder().build())
+      .defaultDateFormat(SimpleDateFormat(ENGINE_DATE_FORMAT))
+      .build()
   }
 
   override fun getDataFormatClass(): Class<JacksonJsonDataFormat> {
