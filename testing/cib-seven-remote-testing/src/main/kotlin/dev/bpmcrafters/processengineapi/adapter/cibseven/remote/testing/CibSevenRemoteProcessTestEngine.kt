@@ -9,6 +9,6 @@ annotation class CibSevenRemoteProcessTestEngine(
 ) {
   companion object {
     const val USE_TESTCONTAINERS = ""
-    const val DEFAULT_IMAGE = "cibseven/cibseven:run-2.2.0"
+    const val DEFAULT_IMAGE = "cibseven/cibseven:run-3.0.0"
   }
 }
