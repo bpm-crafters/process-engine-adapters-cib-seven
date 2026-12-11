@@ -96,7 +96,7 @@ class CibSevenRemoteTestApplication {
 
 }
 
-private const val ENGINE_DATE_FORMAT = "yyyy-MM-dd'T'hh:MM:ss.SSSz"
+private const val ENGINE_DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSz"
 
 /**
  * Configured SPIN Jackson 3 Mapper of the external task client.
