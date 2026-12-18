@@ -89,6 +89,22 @@ class DeploymentApiImplTest {
     verify(deploymentBuilder).source("order-service-source")
   }
 
+  @Test
+  fun `blank deployment source is not set, because the engine would not filter duplicates of it`() {
+    val deploymentBuilder = givenDeploymentBuilder()
+    val blankSourceDeploymentApi = DeploymentApiImpl(
+      repositoryService,
+      EngineCommandExecutor(Executor { it.run() }),
+      deploymentSource = "",
+    )
+
+    blankSourceDeploymentApi.deploy(
+      DeployBundleCommand(listOf(NamedResource.fromClasspath("bpmn/simple-process.bpmn")), "")
+    ).get()
+
+    verify(deploymentBuilder, never()).source(any())
+  }
+
   private fun givenDeploymentBuilder(): DeploymentBuilder {
     val deploymentBuilder: DeploymentBuilder = mock()
     given(repositoryService.createDeployment()).willReturn(deploymentBuilder)
