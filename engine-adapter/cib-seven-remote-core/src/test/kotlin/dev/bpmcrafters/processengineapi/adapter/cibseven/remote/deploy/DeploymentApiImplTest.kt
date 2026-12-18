@@ -58,6 +58,13 @@ internal class DeploymentApiImplTest {
     assertThat(formFields).containsEntry("deployment-source", "order-service-source")
   }
 
+  @Test
+  fun `blank deployment source is not sent, because the engine would not filter duplicates of it`() {
+    val formFields = deployAndCaptureFormFields(DeploymentApiImpl(apiClient, deploymentSource = ""))
+
+    assertThat(formFields).doesNotContainKey("deployment-source")
+  }
+
   private fun deployAndCaptureFormFields(deploymentApi: DeploymentApiImpl): Map<String, String> {
     doReturn(DeploymentWithDefinitionsDto().apply {
       id = "myDeploymentId"
