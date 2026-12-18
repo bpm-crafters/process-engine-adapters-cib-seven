@@ -25,8 +25,15 @@ private val logger = KotlinLogging.logger {}
  * client, so base path, authentication and interceptors stay consistent with the rest of the adapter.
  */
 class DeploymentApiImpl(
-  private val apiClient: ApiClient
+  private val apiClient: ApiClient,
+  private val deployOnlyOnChange: Boolean = false,
+  private val deploymentName: String = DEFAULT_DEPLOYMENT_NAME,
+  private val deploymentSource: String? = null,
 ) : DeploymentApi {
+
+  companion object {
+    const val DEFAULT_DEPLOYMENT_NAME = "ProcessEngineApiRemote"
+  }
 
   override fun deploy(cmd: DeployBundleCommand): CompletableFuture<DeploymentInformation> {
     require(cmd.resources.isNotEmpty()) { "Resources must not be empty, at least one resource must be provided." }
@@ -35,9 +42,10 @@ class DeploymentApiImpl(
       val tenantId = cmd.tenantId?.takeUnless { it.isBlank() }
 
       val entityBuilder = MultipartEntityBuilder.create()
-        .addTextBody("deployment-name", "ProcessEngineApiRemote")
+        .addTextBody("deployment-name", deploymentName)
         .addTextBody("enable-duplicate-filtering", "true")
-        .addTextBody("deploy-changed-only", "false")
+        .addTextBody("deploy-changed-only", deployOnlyOnChange.toString())
+      deploymentSource?.let { entityBuilder.addTextBody("deployment-source", it) }
       tenantId?.let { entityBuilder.addTextBody("tenant-id", it) }
       cmd.resources.forEach { resource ->
         entityBuilder.addBinaryBody(resource.name, resource.resourceStream.readBytes(), ContentType.DEFAULT_BINARY, resource.name)

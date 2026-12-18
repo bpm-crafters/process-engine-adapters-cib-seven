@@ -101,8 +101,11 @@ class CibSevenRemoteAdapterAutoConfiguration {
 
   @Bean("cib-seven-remote-deploy-api")
   @Qualifier("cib-seven-remote-deploy-api")
-  fun deployApi(apiClient: ApiClient): DeploymentApi = DeploymentApiImpl(
-    apiClient = apiClient
+  fun deployApi(apiClient: ApiClient, properties: CibSevenRemoteAdapterProperties): DeploymentApi = DeploymentApiImpl(
+    apiClient = apiClient,
+    deployOnlyOnChange = properties.deployment.deployOnlyOnChange,
+    deploymentName = properties.deployment.name,
+    deploymentSource = properties.deployment.source,
   )
 
   @Bean("cib-seven-remote-evaluate-decision-api")

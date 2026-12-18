@@ -50,10 +50,12 @@ class DeploymentApiImplTest {
     ).get()
 
     verify(deploymentBuilder, never()).enableDuplicateFiltering(any())
+    verify(deploymentBuilder, never()).name(any())
+    verify(deploymentBuilder, never()).source(any())
   }
 
   @Test
-  fun `duplicate filtering is enabled when deployOnlyOnChange is true`() {
+  fun `deploy only on change filters duplicates under a fallback name, because the engine cannot filter unnamed deployments`() {
     val deploymentBuilder = givenDeploymentBuilder()
     val deployOnlyOnChangeApi = DeploymentApiImpl(
       repositoryService,
@@ -66,6 +68,25 @@ class DeploymentApiImplTest {
     ).get()
 
     verify(deploymentBuilder).enableDuplicateFiltering(eq(true))
+    verify(deploymentBuilder).name("ProcessEngineApiEmbedded")
+  }
+
+  @Test
+  fun `configured deployment name and source scope the deployment`() {
+    val deploymentBuilder = givenDeploymentBuilder()
+    val scopedDeploymentApi = DeploymentApiImpl(
+      repositoryService,
+      EngineCommandExecutor(Executor { it.run() }),
+      deploymentName = "order-service",
+      deploymentSource = "order-service-source",
+    )
+
+    scopedDeploymentApi.deploy(
+      DeployBundleCommand(listOf(NamedResource.fromClasspath("bpmn/simple-process.bpmn")), "")
+    ).get()
+
+    verify(deploymentBuilder).name("order-service")
+    verify(deploymentBuilder).source("order-service-source")
   }
 
   private fun givenDeploymentBuilder(): DeploymentBuilder {

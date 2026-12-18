@@ -1,6 +1,7 @@
 package dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot
 
 import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.springboot.CibSevenRemoteAdapterProperties.Companion.DEFAULT_PREFIX
+import dev.bpmcrafters.processengineapi.adapter.cibseven.remote.deploy.DeploymentApiImpl
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.DeprecatedConfigurationProperty
 import org.springframework.boot.context.properties.NestedConfigurationProperty
@@ -28,7 +29,13 @@ class CibSevenRemoteAdapterProperties(
    * Connection to the remote CIB seven engine REST API.
    */
   @NestedConfigurationProperty
-  val client: Client = Client()
+  val client: Client = Client(),
+
+  /**
+   * Configuration of resource deployment.
+   */
+  @NestedConfigurationProperty
+  val deployment: Deployment = Deployment(),
 ) {
 
   companion object {
@@ -51,6 +58,24 @@ class CibSevenRemoteAdapterProperties(
      * Optional password for HTTP basic authentication.
      */
     val password: String? = null,
+  )
+
+  /**
+   * Configuration for resource deployment.
+   */
+  data class Deployment(
+    /**
+     * If `true`, only changed resources of a bundle are deployed as new versions; unchanged ones keep their version.
+     */
+    val deployOnlyOnChange: Boolean = false,
+    /**
+     * Deployment name. Duplicates are filtered only among deployments of the same name and source, so services sharing an engine should use their own name.
+     */
+    val name: String = DeploymentApiImpl.DEFAULT_DEPLOYMENT_NAME,
+    /**
+     * Deployment source, which also scopes duplicate filtering.
+     */
+    val source: String? = null,
   )
 
   /**

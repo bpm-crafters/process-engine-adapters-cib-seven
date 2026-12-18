@@ -49,6 +49,8 @@ dev:
 | Key                            | Value             | Description                                                                                                                                                                |
 |--------------------------------|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `deployment.deploy-only-on-change` | `true` or `false` | If `true`, a new deployment is only created when at least one resource actually changed; unchanged BPMN/DMN resources are not redeployed as new versions. Defaults to `false`. |
+| `deployment.name` | String (optional) | Deployment name. The engine filters duplicates only among deployments of the same name and source. With `deploy-only-on-change` and no name, `ProcessEngineApiEmbedded` is used, because the engine does not filter unnamed deployments. |
+| `deployment.source` | String (optional) | Deployment source, a second scope for duplicate filtering. |
 
 ## Initial pull and lifecycle
 
