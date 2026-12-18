@@ -59,6 +59,16 @@ dev:
 | `client.username`    | String (optional)    | User name for HTTP basic authentication. Leave unset for an unauthenticated engine.           |
 | `client.password`    | String (optional)    | Password for HTTP basic authentication.                                                       |
 
+## Deployment
+
+The engine always filters duplicates: a bundle without changes creates no deployment. It compares each resource with the latest resource of the same name in the deployments with the same deployment name and source.
+
+| Key                                | Value                                | Description                                                                                                        |
+|------------------------------------|--------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| `deployment.deploy-only-on-change` | `true` or `false`                    | If `true`, only the changed resources of a bundle get a new version. If `false` (default), one changed resource redeploys the whole bundle. |
+| `deployment.name`                  | String, default `ProcessEngineApiRemote` | Deployment name. Give each service sharing an engine its own name, so their resources do not filter against each other. |
+| `deployment.source`                | String (optional)                    | Deployment source, a second scope for duplicate filtering.                                                         |
+
 ## Service task delivery strategies
 
 | Strategy            | Description                                                                                                                        |

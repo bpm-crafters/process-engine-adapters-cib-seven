@@ -43,7 +43,15 @@ class CibSevenEmbeddedAdapterProperties(
      * If `true`, unchanged resources are not redeployed as new versions.
      * Defaults to `false` to match the [CIB Seven] default
      */
-    val deployOnlyOnChange: Boolean = false
+    val deployOnlyOnChange: Boolean = false,
+    /**
+     * Deployment name. Duplicates are filtered only among deployments of the same name and source; if unset, deployments stay unnamed, or are named `ProcessEngineApiEmbedded` when `deploy-only-on-change` is `true`.
+     */
+    val name: String? = null,
+    /**
+     * Deployment source, which also scopes duplicate filtering.
+     */
+    val source: String? = null,
   )
 
   /**
