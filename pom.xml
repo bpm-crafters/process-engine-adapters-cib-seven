@@ -29,7 +29,7 @@
     <assertj.version>3.27.7</assertj.version>
     <junit5.version>5.13.3</junit5.version>
     <jgiven.version>2.0.2</jgiven.version>
-    <awaitility.version>4.4.0</awaitility.version>
+    <awaitility.version>4.4.1</awaitility.version>
     <process-engine-api-testing.version>2026.11.1</process-engine-api-testing.version>
     <mockk.version>1.14.13</mockk.version>
   </properties>
@@ -58,7 +58,7 @@
       <dependency>
         <groupId>io.micrometer</groupId>
         <artifactId>micrometer-bom</artifactId>
-        <version>1.18.0</version>
+        <version>1.18.1</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
