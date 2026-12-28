@@ -43,7 +43,7 @@
     <!-- Subscribe delivery strategy uses the official external task client -->
     <dependency>
       <groupId>org.cibseven.bpm.springboot</groupId>
-      <artifactId>cibseven-bpm-spring-boot-starter-external-task-client-4</artifactId>
+      <artifactId>cibseven-bpm-spring-boot-starter-external-task-client</artifactId>
       <version>${cibseven.version}</version>
     </dependency>
     <!-- Spin JSON data format for object-variable (de)serialization -->

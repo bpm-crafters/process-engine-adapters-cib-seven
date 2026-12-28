@@ -55,7 +55,7 @@
     </dependency>
     <dependency>
       <groupId>org.cibseven.bpm.springboot</groupId>
-      <artifactId>cibseven-bpm-spring-boot-starter-4</artifactId>
+      <artifactId>cibseven-bpm-spring-boot-starter</artifactId>
       <version>${cibseven.version}</version>
       <scope>provided</scope>
     </dependency>
@@ -68,7 +68,7 @@
     </dependency>
     <dependency>
       <groupId>org.cibseven.bpm.springboot</groupId>
-      <artifactId>cibseven-bpm-spring-boot-starter-test-4</artifactId>
+      <artifactId>cibseven-bpm-spring-boot-starter-test</artifactId>
       <version>${cibseven.version}</version>
       <scope>test</scope>
     </dependency>
@@ -77,8 +77,7 @@
       <artifactId>spring-boot-starter-web</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- Since the Spring Boot 4 module split, the DataSource / transaction manager auto-configurations
-         live in spring-boot-jdbc, which the cibseven starter-4 does not bring transitively anymore -->
+    <!-- Brings the connection pool, which the cibseven starter does not bring transitively -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
