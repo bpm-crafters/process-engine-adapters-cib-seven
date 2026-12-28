@@ -62,7 +62,7 @@
     </dependency>
     <dependency>
       <groupId>org.cibseven.bpm.springboot</groupId>
-      <artifactId>cibseven-bpm-spring-boot-starter-test-4</artifactId>
+      <artifactId>cibseven-bpm-spring-boot-starter-test</artifactId>
       <version>${cibseven.version}</version>
       <scope>test</scope>
     </dependency>

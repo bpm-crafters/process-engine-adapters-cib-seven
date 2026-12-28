@@ -30,10 +30,13 @@ respective [repository](https://github.com/bpm-crafters/process-engine-api-docs)
 ### Spring Boot 4
 
 The adapter starter requires Spring Boot 4. The CIB seven engine starters are `provided`
-dependencies of the adapter, so your application brings the `-4` variants (e.g.
-`cibseven-bpm-spring-boot-starter-4`, `cibseven-bpm-spring-boot-starter-webapp-4`). Note that since
-the Spring Boot 4 module split, the DataSource / transaction manager auto-configurations live in
-`spring-boot-jdbc`, which the CIB seven starter-4 does not bring transitively — add
+dependencies of the adapter, so your application brings them itself (e.g.
+`cibseven-bpm-spring-boot-starter`, `cibseven-bpm-spring-boot-starter-webapp`). If you are on
+CIB seven 2.2.0, use the `-4` variants (e.g. `cibseven-bpm-spring-boot-starter-4`) instead, because
+the regular 2.x starters are based on Spring Boot 3.
+
+The CIB seven starters do not bring a connection pool, and the 2.2.0 `-4` variants also lack
+`spring-boot-jdbc` with the DataSource / transaction manager auto-configurations — add
 `spring-boot-starter-jdbc` (or `-data-jpa`) to your application.
 
 If you are still on Spring Boot 3.5, stay on adapter version `2026.04.1`.

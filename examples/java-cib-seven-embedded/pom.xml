@@ -38,7 +38,7 @@
 
     <dependency>
       <groupId>org.cibseven.bpm.springboot</groupId>
-      <artifactId>cibseven-bpm-spring-boot-starter-webapp-4</artifactId>
+      <artifactId>cibseven-bpm-spring-boot-starter-webapp</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
