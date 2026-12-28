@@ -26,7 +26,7 @@ This module provides reusable test fixtures and utilities to simplify testing of
 - **Awaitility** - Async operation testing with fluent API
 - **TestContainers** - Container-based integration testing
 - **AssertJ** - Fluent assertions
-- **JUnit 5** - Test execution framework
+- **JUnit** - Test execution framework
 - **H2 Database** - In-memory database for testing
 
 ### Additional Utilities
