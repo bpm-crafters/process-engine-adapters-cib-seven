@@ -58,7 +58,7 @@ Choose **[cib-seven-embedded-core](../cib-seven-embedded-core/)** when:
 
 ### Maven Dependency
 
-Add the starter to your Spring Boot project:
+Add the starter to your Spring Boot project. Set `cibseven.version` to the CIB Seven version listed for your adapter version in the [compatibility table](../../README.md#compatibility).
 
 ```xml
 
@@ -73,7 +73,7 @@ Add the starter to your Spring Boot project:
   <dependency>
     <groupId>org.cibseven.bpm.springboot</groupId>
     <artifactId>cibseven-bpm-spring-boot-starter</artifactId>
-    <version>2.1.0</version>
+    <version>${cibseven.version}</version>
   </dependency>
 </dependencies>
 ```

@@ -21,7 +21,7 @@ Process Engine API (Interface)
        ↓ implements
 CIB7 Embedded Core (this module)
        ↓ uses
-CIB Seven Engine (v2.1.0)
+CIB Seven Engine
 ```
 
 ### Key Components
@@ -47,6 +47,8 @@ CIB Seven Engine (v2.1.0)
 
 ### Maven Dependency
 
+Set `cibseven.version` to the CIB Seven version listed for your adapter version in the [compatibility table](../../README.md#compatibility).
+
 ```xml
 
 <dependencyManagement>
@@ -54,7 +56,7 @@ CIB Seven Engine (v2.1.0)
     <dependency>
       <groupId>org.cibseven.bpm</groupId>
       <artifactId>cibseven-bom</artifactId>
-      <version>2.1.0</version>
+      <version>${cibseven.version}</version>
       <scope>import</scope>
       <type>pom</type>
     </dependency>
@@ -135,8 +137,8 @@ src/
 
 **Core:**
 
-- **Process Engine API** (v1.4) - Interface definitions
-- **CIB Seven Engine** (v2.1.0) - Process engine (provided scope)
+- **Process Engine API** - Interface definitions
+- **CIB Seven Engine** - Process engine (provided scope)
 
 **Testing:**
 
