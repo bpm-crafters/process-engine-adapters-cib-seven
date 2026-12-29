@@ -35,7 +35,7 @@ dev:
             schedule-delivery-fixed-rate: 10s
 
 # External task client (only used with the remote_subscribed service-task strategy)
-cibseven:
+camunda:
   bpm:
     client:
       base-url: http://localhost:8080/engine-rest

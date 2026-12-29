@@ -1,0 +1,37 @@
+{
+  "properties": [
+    {
+      "name": "dev.bpm-crafters.process-api.adapter.cib-seven-remote.client.base-url",
+      "type": "java.lang.String",
+      "description": "Base URL of the CIB seven engine REST API, e.g. http://localhost:8080/engine-rest.",
+      "defaultValue": "http://localhost:8080/engine-rest"
+    },
+    {
+      "name": "dev.bpm-crafters.process-api.adapter.cib-seven-remote.client.username",
+      "type": "java.lang.String",
+      "description": "Optional user name for HTTP basic authentication."
+    },
+    {
+      "name": "dev.bpm-crafters.process-api.adapter.cib-seven-remote.client.password",
+      "type": "java.lang.String",
+      "description": "Optional password for HTTP basic authentication."
+    },
+    {
+      "name": "dev.bpm-crafters.process-api.adapter.cib-seven-remote.deployment.deploy-only-on-change",
+      "type": "java.lang.Boolean",
+      "description": "If `true`, only changed resources of a bundle are deployed as new versions; unchanged ones keep their version.",
+      "defaultValue": false
+    },
+    {
+      "name": "dev.bpm-crafters.process-api.adapter.cib-seven-remote.deployment.name",
+      "type": "java.lang.String",
+      "description": "Deployment name. Duplicates are filtered only among deployments of the same name and source, so services sharing an engine should use their own name.",
+      "defaultValue": "ProcessEngineApiRemote"
+    },
+    {
+      "name": "dev.bpm-crafters.process-api.adapter.cib-seven-remote.deployment.source",
+      "type": "java.lang.String",
+      "description": "Deployment source, which also scopes duplicate filtering."
+    }
+  ]
+}

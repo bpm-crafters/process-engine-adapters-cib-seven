@@ -24,7 +24,7 @@ over `/engine-rest`.
 
    Point it at a different engine by overriding
    `dev.bpm-crafters.process-api.adapter.cib-seven-remote.client.base-url` (and, for the
-   `remote_subscribed` strategy, `cibseven.bpm.client.base-url`).
+   `remote_subscribed` strategy, `camunda.bpm.client.base-url`).
 
 3. On startup the process is deployed to the remote engine and the worker begins pulling service and
    user tasks. Explore the REST endpoints via Swagger UI at <http://localhost:8090/swagger-ui.html>.
