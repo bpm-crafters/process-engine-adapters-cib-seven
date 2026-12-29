@@ -16,6 +16,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Check compatibility table
+        run: .github/scripts/check-compatibility-table.sh
+
       # Setup JDK and .m2/settings.xml
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
