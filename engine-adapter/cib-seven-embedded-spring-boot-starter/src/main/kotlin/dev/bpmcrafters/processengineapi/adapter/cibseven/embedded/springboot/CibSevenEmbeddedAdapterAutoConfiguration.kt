@@ -46,6 +46,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Conditional
+import org.springframework.core.env.Environment
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.LinkedBlockingQueue
@@ -62,11 +63,18 @@ private val logger = KotlinLogging.logger {}
 )
 @EnableConfigurationProperties(CibSevenEmbeddedAdapterProperties::class)
 @Conditional(CibSevenEmbeddedAdapterEnabledCondition::class)
-class CibSevenEmbeddedAdapterAutoConfiguration {
+class CibSevenEmbeddedAdapterAutoConfiguration(private val environment: Environment) {
 
   @PostConstruct
   fun report() {
     logger.debug { "PROCESS-ENGINE-CIB7-EMBEDDED-200: Configuration of services applied." }
+  }
+
+  @PostConstruct
+  fun warnAboutSettings() {
+    CibSevenEmbeddedAdapterSettingsCheck(environment).findProblems().forEach { problem ->
+      logger.warn { "PROCESS-ENGINE-CIB7-EMBEDDED-204: $problem" }
+    }
   }
 
   @Bean
